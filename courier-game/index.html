@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🛵 Курьер — Мини-игра</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    overflow: hidden;
+    background: #1a1a2e;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  canvas {
+    display: block;
+    margin: 0 auto;
+  }
+  
+  /* Оверлей (стартовый и финальный экран) */
+  .overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: opacity 0.4s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .overlay h1 {
+    font-size: 2.5em;
+    color: #FFCC00;
+    text-shadow: 0 0 20px rgba(255,204,0,0.5);
+    margin-bottom: 10px;
+    animation: titlePulse 2s ease-in-out infinite;
+  }
+  @keyframes titlePulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+  .overlay .subtitle {
+    font-size: 1.1em;
+    color: #ccc;
+    margin-bottom: 30px;
+    text-align: center;
+    max-width: 350px;
+    line-height: 1.5;
+  }
+  .overlay .emoji-icon {
+    font-size: 4em;
+    margin-bottom: 20px;
+    animation: bounce 1s ease-in-out infinite;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-15px); }
+  }
+  
+  .btn {
+    padding: 15px 40px;
+    font-size: 1.2em;
+    font-weight: bold;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    margin: 8px;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-block;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #FFCC00, #FF9500);
+    color: #1a1a2e;
+    box-shadow: 0 4px 15px rgba(255,204,0,0.4);
+  }
+  .btn-primary:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 25px rgba(255,204,0,0.6);
+  }
+  .btn-secondary {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    color: white;
+    box-shadow: 0 4px 15px rgba(40,167,69,0.4);
+  }
+  .btn-secondary:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 25px rgba(40,167,69,0.6);
+  }
+  .btn-retry {
+    background: linear-gradient(135deg, #6c757d, #495057);
+    color: white;
+    box-shadow: 0 4px 15px rgba(108,117,125,0.4);
+  }
+  .btn-retry:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 25px rgba(108,117,125,0.6);
+  }
+  
+  /* HUD во время игры */
+  .hud {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    padding: 10px 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 50;
+    background: linear-gradient(180deg, rgba(0,0,0,0.7) 0%, transparent 100%);
+    pointer-events: none;
+  }
+  .hud.hidden { display: none; }
+  .hud-item {
+    color: white;
+    font-size: 1.1em;
+    font-weight: bold;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+  .hud-item .label {
+    font-size: 0.75em;
+    color: #aaa;
+    display: block;
+  }
+  .hud-item .value {
+    color: #FFCC00;
+    font-size: 1.3em;
+  }
+  
+  /* Статистика на финальном экране */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 20px 0;
+    max-width: 320px;
+  }
+  .stat-card {
+    background: rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+  }
+  .stat-card .stat-value {
+    font-size: 1.5em;
+    font-weight: bold;
+    color: #FFCC00;
+  }
+  .stat-card .stat-label {
+    font-size: 0.8em;
+    color: #aaa;
+    margin-top: 4px;
+  }
+  
+  /* Прогресс бар времени */
+  .time-bar-container {
+    position: fixed;
+    top: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 200px;
+    height: 6px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 3px;
+    z-index: 50;
+    overflow: hidden;
+  }
+  .time-bar-container.hidden { display: none; }
+  .time-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #FFCC00, #FF6B6B);
+    border-radius: 3px;
+    transition: width 0.1s linear;
+  }
+  
+  /* Уведомление о столкновении */
+  .damage-flash {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(255,0,0,0.3);
+    z-index: 90;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+  .damage-flash.active {
+    opacity: 1;
+  }
+  
+  /* Управление для мобильных */
+  .mobile-controls {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 40%;
+    display: flex;
+    z-index: 40;
+    pointer-events: none;
+  }
+  .mobile-controls.hidden { display: none; }
+  .control-half {
+    flex: 1;
+    pointer-events: auto;
+  }
+  .control-half.left { border-right: 1px solid rgba(255,255,255,0.05); }
+  
+  /* Частицы */
+  .particle {
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 95;
+  }
+  
+  /* Анимация тряски */
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    10% { transform: translateX(-8px) rotate(-1deg); }
+    20% { transform: translateX(8px) rotate(1deg); }
+    30% { transform: translateX(-6px) rotate(-0.5deg); }
+    40% { transform: translateX(6px) rotate(0.5deg); }
+    50% { transform: translateX(-4px); }
+    60% { transform: translateX(4px); }
+    70% { transform: translateX(-2px); }
+    80% { transform: translateX(2px); }
+  }
+  .shake {
+    animation: shake 0.5s ease-out;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+<div class="hud hidden" id="hud">
+  <div class="hud-item">
+    <span class="label">⏱ Время</span>
+    <span class="value" id="timeDisplay">30</span>
+  </div>
+  <div class="hud-item">
+    <span class="label">💰 Заработано</span>
+    <span class="value" id="scoreDisplay">0 ₽</span>
+  </div>
+  <div class="hud-item">
+    <span class="label">📦 Доставки</span>
+    <span class="value" id="deliveryDisplay">0</span>
+  </div>
+</div>
+
+<!-- Прогресс бар -->
+<div class="time-bar-container hidden" id="timeBarContainer">
+  <div class="time-bar" id="timeBar"></div>
+</div>
+
+<!-- Уведомление о повреждении -->
+<div class="damage-flash" id="damageFlash"></div>
+
+<!-- Мобильное управление -->
+<div class="mobile-controls hidden" id="mobileControls">
+  <div class="control-half left" id="controlLeft"></div>
+  <div class="control-half right" id="controlRight"></div>
+</div>
+
+<!-- Стартовый экран -->
+<div class="overlay" id="startOverlay">
+  <div class="emoji-icon">🛵</div>
+  <h1>КУРЬЕР</h1>
+  <p class="subtitle">
+    Пройди 30-секундный челлендж!<br>
+    Уворачивайся от препятствий, собирай монеты<br>
+    и покажи, сколько сможешь заработать!
+  </p>
+  <button class="btn btn-primary" id="startBtn">▶ Начать игру</button>
+  <p style="color: #666; font-size: 0.8em; margin-top: 15px;">
+    ← → или тап по краям экрана
+  </p>
+</div>
+
+<!-- Финальный экран -->
+<div class="overlay hidden" id="endOverlay">
+  <div class="emoji-icon" id="endEmoji">🏁</div>
+  <h1 id="endTitle">Время вышло!</h1>
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card">
+      <div class="stat-value" id="statScore">0 ₽</div>
+      <div class="stat-label">Заработано</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statDeliveries">0</div>
+      <div class="stat-label">Доставок</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statCoins">0</div>
+      <div class="stat-label">Монет</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statDodges">0</div>
+      <div class="stat-label">Уворотов</div>
+    </div>
+  </div>
+  <p class="subtitle" id="endMessage">
+    В реальности можно получить первые деньги уже сегодня!
+  </p>
+  <a class="btn btn-secondary" id="ctaBtn" href="https://advt.pro/product/ProductId~01HM6F39WYNVS7SKCPFF7KBANC!ExecutorId~01H90X4CNV3H0ZPDRN1QHKX5C7!UserId~01H90X1ZZZF44T6JJ0NM0BQR13!LegacyUserId~4173923?w_source=menu&partners=%5B%22%D0%A2-%D0%91%D0%B0%D0%BD%D0%BA%22%5D&tab=description&w_sub1=game" target="_blank">
+    👉 Заполнить анкету
+  </a>
+  <button class="btn btn-retry" id="retryBtn">🔄 Сыграть ещё раз</button>
+</div>
+
+<script>
+// ==================== НАСТРОЙКИ ИГРЫ ====================
+const CONFIG = {
+  GAME_DURATION: 30,
+  BASE_SPEED: 3,
+  MAX_SPEED: 8,
+  SPEED_INCREMENT: 0.08,
+  PLAYER_SPEED: 6,
+  OBSTACLE_INTERVAL: 800,
+  COIN_INTERVAL: 1200,
+  DELIVERY_INTERVAL: 3000,
+  LANE_COUNT: 5,
+  PLAYER_SIZE: 40,
+  OBSTACLE_SIZE: 35,
+  COIN_SIZE: 20,
+  DELIVERY_SIZE: 30,
+  DAMAGE_PENALTY: 100,
+  COIN_VALUE: 25,
+  DELIVERY_VALUE: 150,
+  BASE_EARNINGS: 30
+};
+
+// ==================== АУДИО СИСТЕМА ====================
+class AudioManager {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.initialized = false;
+  }
+  
+  init() {
+    if (this.initialized) return;
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.initialized = true;
+    } catch(e) {
+      this.enabled = false;
+    }
+  }
+  
+  playTone(freq, duration, type = 'square', volume = 0.1) {
+    if (!this.enabled || !this.ctx) return;
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      osc.stop(this.ctx.currentTime + duration);
+    } catch(e) {}
+  }
+  
+  playCoin() {
+    this.playTone(880, 0.1, 'sine', 0.15);
+    setTimeout(() => this.playTone(1100, 0.1, 'sine', 0.12), 50);
+  }
+  
+  playHit() {
+    this.playTone(150, 0.3, 'sawtooth', 0.2);
+    this.playTone(100, 0.3, 'square', 0.15);
+  }
+  
+  playDelivery() {
+    this.playTone(523, 0.1, 'sine', 0.12);
+    setTimeout(() => this.playTone(659, 0.1, 'sine', 0.12), 80);
+    setTimeout(() => this.playTone(784, 0.15, 'sine', 0.12), 160);
+  }
+  
+  playStart() {
+    this.playTone(440, 0.15, 'sine', 0.15);
+    setTimeout(() => this.playTone(554, 0.15, 'sine', 0.15), 100);
+    setTimeout(() => this.playTone(659, 0.2, 'sine', 0.15), 200);
+  }
+  
+  playEnd() {
+    this.playTone(523, 0.2, 'sine', 0.15);
+    setTimeout(() => this.playTone(659, 0.2, 'sine', 0.15), 150);
+    setTimeout(() => this.playTone(784, 0.3, 'sine', 0.15), 300);
+  }
+}
+
+const audio = new AudioManager();
+
+// ==================== СИСТЕМА ЧАСТИЦ ====================
+class ParticleSystem {
+  constructor() {
+    this.particles = [];
+  }
+  
+  emit(x, y, color, count = 10, speed = 3, life = 0.8) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const vel = speed * (0.5 + Math.random() * 0.5);
+      this.particles.push({
+        x, y,
+        vx: Math.cos(angle) * vel,
+        vy: Math.sin(angle) * vel,
+        life: life * (0.5 + Math.random() * 0.5),
+        maxLife: life,
+        color,
+        size: 3 + Math.random() * 5
+      });
+    }
+  }
+  
+  emitTrail(x, y) {
+    this.particles.push({
+      x: x + (Math.random() - 0.5) * 10,
+      y: y + 15,
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: Math.random() * 2,
+      life: 0.3 + Math.random() * 0.2,
+      maxLife: 0.5,
+      color: 'rgba(100,100,100,0.5)',
+      size: 2 + Math.random() * 3
+    });
+  }
+  
+  update(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+      }
+    }
+  }
+  
+  draw(ctx) {
+    for (const p of this.particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+const particles = new ParticleSystem();
+
+// ==================== ОСНОВНАЯ ИГРА ====================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let W, H, laneWidth, roadLeft, roadRight;
+let gameActive = false;
+let score = 0;
+let timeLeft = CONFIG.GAME_DURATION;
+let deliveries = 0;
+let coinsCollected = 0;
+let dodges = 0;
+let nearMisses = 0;
+let currentSpeed;
+let lastTime = 0;
+let obstacleTimer = 0;
+let coinTimer = 0;
+let deliveryTimer = 0;
+
+// Игрок
+let player = { x: 0, y: 0, targetX: 0, invincible: 0, hitCount: 0 };
+
+// Объекты
+let obstacles = [];
+let coins = [];
+let deliveryPacks = [];
+
+// Фон
+let roadOffset = 0;
+let buildings = [];
+
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W;
+  canvas.height = H;
+  
+  laneWidth = Math.min(W * 0.7, 350) / CONFIG.LANE_COUNT;
+  const roadWidth = laneWidth * CONFIG.LANE_COUNT;
+  roadLeft = (W - roadWidth) / 2;
+  roadRight = roadLeft + roadWidth;
+  
+  player.y = H * 0.75;
+  if (!gameActive) {
+    player.x = W / 2;
+    player.targetX = W / 2;
+  }
+  
+  // Генерируем здания
+  if (buildings.length === 0) {
+    for (let i = 0; i < 20; i++) {
+      buildings.push({
+        side: i % 2 === 0 ? 'left' : 'right',
+        y: i * 120 + Math.random() * 60,
+        width: 30 + Math.random() * 50,
+        height: 60 + Math.random() * 120,
+        color: `hsl(${220 + Math.random() * 30}, ${20 + Math.random() * 20}%, ${15 + Math.random() * 15}%)`,
+        windows: Math.floor(Math.random() * 8) + 2
+      });
+    }
+  }
+}
+
+function initGame() {
+  score = 0;
+  timeLeft = CONFIG.GAME_DURATION;
+  deliveries = 0;
+  coinsCollected = 0;
+  dodges = 0;
+  nearMisses = 0;
+  currentSpeed = CONFIG.BASE_SPEED;
+  obstacles = [];
+  coins = [];
+  deliveryPacks = [];
+  player.x = W / 2;
+  player.targetX = W / 2;
+  player.invincible = 0;
+  player.hitCount = 0;
+  obstacleTimer = 0;
+  coinTimer = 0;
+  deliveryTimer = 0;
+  particles.particles = [];
+  buildings = [];
+  
+  updateHUD();
+}
+
+function startGame() {
+  audio.init();
+  audio.playStart();
+  
+  initGame();
+  gameActive = true;
+  
+  document.getElementById('startOverlay').classList.add('hidden');
+  document.getElementById('endOverlay').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('timeBarContainer').classList.remove('hidden');
+  document.getElementById('mobileControls').classList.remove('hidden');
+  
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+function endGame() {
+  gameActive = false;
+  audio.playEnd();
+  
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('timeBarContainer').classList.add('hidden');
+  document.getElementById('mobileControls').classList.add('hidden');
+  
+  // Обновляем статистику
+  const finalScore = score.toFixed(2);
+  document.getElementById('statScore').textContent = finalScore + ' ₽';
+  document.getElementById('statDeliveries').textContent = deliveries;
+  document.getElementById('statCoins').textContent = coinsCollected;
+  document.getElementById('statDodges').textContent = dodges + nearMisses;
+  
+  // Сообщение в зависимости от результата
+  const avgScore = CONFIG.GAME_DURATION * CONFIG.BASE_EARNINGS;
+  if (score >= avgScore * 1.5) {
+    document.getElementById('endTitle').textContent = '🌟 Отлично!';
+    document.getElementById('endMessage').textContent = 
+      `Ты заработал ${finalScore} ₽! В реальности первый доход можно получить уже сегодня!`;
+  } else if (score >= avgScore) {
+    document.getElementById('endTitle').textContent = '👍 Хорошо!';
+    document.getElementById('endMessage').textContent = 
+      `Неплохой результат! Попробуй реальную работу курьером и начни зарабатывать.`;
+  } else {
+    document.getElementById('endTitle').textContent = '🏁 Готово!';
+    document.getElementById('endMessage').textContent = 
+      `Ты заработал ${finalScore} ₽ в игре. В реальности можно получить больше!`;
+  }
+  
+  // Анимация появления
+  const overlay = document.getElementById('endOverlay');
+  overlay.classList.remove('hidden');
+  overlay.style.opacity = '0';
+  setTimeout(() => { overlay.style.opacity = '1'; }, 50);
+}
+
+function updateHUD() {
+  document.getElementById('timeDisplay').textContent = Math.ceil(timeLeft);
+  document.getElementById('scoreDisplay').textContent = score.toFixed(2) + ' ₽';
+  document.getElementById('deliveryDisplay').textContent = deliveries;
+  document.getElementById('timeBar').style.width = (timeLeft / CONFIG.GAME_DURATION * 100) + '%';
+}
+
+// ==================== ОТРИСОВКА ====================
+function drawBackground() {
+  // Небо (градиент)
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+  skyGrad.addColorStop(0, '#0a0a1a');
+  skyGrad.addColorStop(0.3, '#1a1a3e');
+  skyGrad.addColorStop(1, '#2a2a4e');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+  
+  // Здания (параллакс)
+  const buildingSpeed = currentSpeed * 0.5;
+  for (const b of buildings) {
+    let by = ((b.y + roadOffset * 0.5) % (buildings.length * 120)) - 120;
+    if (by < -150) by += buildings.length * 120;
+    
+    const bx = b.side === 'left' 
+      ? roadLeft - b.width - 10 
+      : roadRight + 10;
+    
+    // Тело здания
+    ctx.fillStyle = b.color;
+    ctx.fillRect(bx, by, b.width, b.height);
+    
+    // Окна
+    const windowSize = 6;
+    const windowGap = 12;
+    const cols = Math.floor((b.width - 8) / windowGap);
+    const rows = Math.floor((b.height - 10) / windowGap);
+    for (let r = 0; r < Math.min(rows, 6); r++) {
+      for (let c = 0; c < Math.min(cols, 3); c++) {
+        if (Math.random() > 0.3) {
+          const wx = bx + 4 + c * windowGap;
+          const wy = by + 5 + r * windowGap;
+          ctx.fillStyle = `rgba(255, ${180 + Math.random() * 75}, ${50 + Math.random() * 50}, ${0.3 + Math.random() * 0.5})`;
+          ctx.fillRect(wx, wy, windowSize, windowSize);
+        }
+      }
+    }
+    
+    // Крыша
+    ctx.fillStyle = '#151530';
+    ctx.fillRect(bx - 3, by - 5, b.width + 6, 8);
+  }
+  
+  // Дорога
+  ctx.fillStyle = '#2a2a35';
+  ctx.fillRect(roadLeft, 0, roadRight - roadLeft, H);
+  
+  // Обочины
+  ctx.fillStyle = '#3a3a45';
+  ctx.fillRect(roadLeft - 15, 0, 15, H);
+  ctx.fillRect(roadRight, 0, 15, H);
+  
+  // Бордюр
+  ctx.fillStyle = '#555';
+  ctx.fillRect(roadLeft - 2, 0, 2, H);
+  ctx.fillRect(roadRight, 0, 2, H);
+  
+  // Разметка полос
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([30, 30]);
+  ctx.lineDashOffset = -roadOffset;
+  for (let i = 1; i < CONFIG.LANE_COUNT; i++) {
+    const x = roadLeft + i * laneWidth;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  
+  // Сплошные линии по краям
+  ctx.strokeStyle = '#FFCC00';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(roadLeft + 2, 0);
+  ctx.lineTo(roadLeft + 2, H);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(roadRight - 2, 0);
+  ctx.lineTo(roadRight - 2, H);
+  ctx.stroke();
+  
+  // Пешеходный переход (анимированный)
+  const crosswalkY = ((roadOffset * 2) % 200) - 100;
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  for (let i = 0; i < 6; i++) {
+    ctx.fillRect(roadLeft + 5, crosswalkY + i * 30, roadRight - roadLeft - 10, 15);
+  }
+}
+
+function drawPlayer() {
+  const px = player.x;
+  const py = player.y;
+  const s = CONFIG.PLAYER_SIZE;
+  
+  // Тень
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(px, py + s/2 + 3, s/2.5, s/6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Мигание при неуязвимости
+  if (player.invincible > 0 && Math.floor(player.invincible * 10) % 2 === 0) {
+    return;
+  }
+  
+  // Скутер (основа)
+  ctx.fillStyle = '#333';
+  ctx.beginPath();
+  ctx.roundRect(px - s/2.5, py - s/4, s/1.8, s/2, 5);
+  ctx.fill();
+  
+  // Колёса
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath();
+  ctx.arc(px - s/3, py + s/5, s/5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(px + s/3, py + s/5, s/5, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Обод колёс
+  ctx.strokeStyle = '#666';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(px - s/3, py + s/5, s/7, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(px + s/3, py + s/5, s/7, 0, Math.PI * 2);
+  ctx.stroke();
+  
+  // Корпус скутера (жёлтый)
+  ctx.fillStyle = '#FFCC00';
+  ctx.beginPath();
+  ctx.roundRect(px - s/3, py - s/3, s/1.6, s/3.5, 4);
+  ctx.fill();
+  
+  // Фара
+  ctx.fillStyle = '#FFE87C';
+  ctx.beginPath();
+  ctx.arc(px, py - s/3, s/6, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Свет фары
+  ctx.fillStyle = 'rgba(255,232,124,0.15)';
+  ctx.beginPath();
+  ctx.moveTo(px - s/4, py - s/3);
+  ctx.lineTo(px - s, py - s);
+  ctx.lineTo(px + s, py - s);
+  ctx.lineTo(px + s/4, py - s/3);
+  ctx.closePath();
+  ctx.fill();
+  
+  // Курьер (тело)
+  ctx.fillStyle = '#e74c3c';
+  ctx.beginPath();
+  ctx.roundRect(px - s/4, py - s/2.2, s/2, s/3.5, 4);
+  ctx.fill();
+  
+  // Голова
+  ctx.fillStyle = '#FFD5A0';
+  ctx.beginPath();
+  ctx.arc(px, py - s/2, s/5, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Шлем
+  ctx.fillStyle = '#e74c3c';
+  ctx.beginPath();
+  ctx.arc(px, py - s/2 - 2, s/4.5, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(px - s/4.5, py - s/2 - 2, s/2.2, s/6);
+  
+  // Рюкзак/термосумка
+  ctx.fillStyle = '#FFCC00';
+  ctx.beginPath();
+  ctx.roundRect(px - s/3.5, py - s/2.5, s/1.6, s/2.5, 3);
+  ctx.fill();
+  
+  // Логотип на сумке
+  ctx.fillStyle = '#333';
+  ctx.font = `bold ${s/5}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('🍔', px, py - s/4);
+  
+  // Руки/руль
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(px - s/3, py - s/6);
+  ctx.lineTo(px - s/2.5, py - s/5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(px + s/3, py - s/6);
+  ctx.lineTo(px + s/2.5, py - s/5);
+  ctx.stroke();
+}
+
+function drawObstacle(obs) {
+  const s = CONFIG.OBSTACLE_SIZE;
+  
+  if (obs.type === 'car') {
+    // Машина
+    ctx.fillStyle = obs.color || '#3498db';
+    ctx.beginPath();
+    ctx.roundRect(obs.x - s/2, obs.y - s/2, s, s * 0.7, 5);
+    ctx.fill();
+    
+    // Крыша
+    ctx.fillStyle = shadeColor(obs.color || '#3498db', -20);
+    ctx.beginPath();
+    ctx.roundRect(obs.x - s/3, obs.y - s/3, s * 0.65, s * 0.35, 3);
+    ctx.fill();
+    
+    // Стёкла
+    ctx.fillStyle = 'rgba(135,206,250,0.6)';
+    ctx.fillRect(obs.x - s/4, obs.y - s/3.5, s/2.5, s/5);
+    
+    // Фары
+    ctx.fillStyle = '#FF6B6B';
+    ctx.fillRect(obs.x - s/2.5, obs.y + s/4, s/5, s/8);
+    ctx.fillRect(obs.x + s/2.5 - s/5, obs.y + s/4, s/5, s/8);
+    
+    // Колёса
+    ctx.fillStyle = '#222';
+    ctx.fillRect(obs.x - s/2 - 2, obs.y - s/4, 4, s/3);
+    ctx.fillRect(obs.x + s/2 - 2, obs.y - s/4, 4, s/3);
+    
+  } else if (obs.type === 'pedestrian') {
+    // Пешеход
+    const headR = s/5;
+    
+    // Тело
+    ctx.fillStyle = obs.color || '#8e44ad';
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y - s/8, s/4, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Голова
+    ctx.fillStyle = '#FFD5A0';
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y - s/2.5, headR, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Ноги (анимация ходьбы)
+    const legOffset = Math.sin(obs.y * 0.1) * 5;
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(obs.x - 3, obs.y + s/6);
+    ctx.lineTo(obs.x - 6 + legOffset, obs.y + s/4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(obs.x + 3, obs.y + s/6);
+    ctx.lineTo(obs.x + 6 - legOffset, obs.y + s/4);
+    ctx.stroke();
+    
+  } else if (obs.type === 'puddle') {
+    // Лужа
+    ctx.fillStyle = 'rgba(52,152,219,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(obs.x, obs.y, s/1.5, s/4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(52,152,219,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(obs.x - 3, obs.y - 2, s/2.5, s/6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+  } else if (obs.type === 'cone') {
+    // Дорожный конус
+    ctx.fillStyle = '#FF6B35';
+    ctx.beginPath();
+    ctx.moveTo(obs.x, obs.y - s/2);
+    ctx.lineTo(obs.x - s/4, obs.y + s/4);
+    ctx.lineTo(obs.x + s/4, obs.y + s/4);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Полосы
+    ctx.fillStyle = '#FFF';
+    ctx.fillRect(obs.x - s/5, obs.y - s/6, s/2.5, s/8);
+    ctx.fillRect(obs.x - s/6, obs.y + s/12, s/3, s/8);
+    
+    // Основание
+    ctx.fillStyle = '#333';
+    ctx.fillRect(obs.x - s/3.5, obs.y + s/4, s/1.7, s/8);
+  }
+}
+
+function drawCoin(coin) {
+  const s = CONFIG.COIN_SIZE;
+  
+  // Свечение
+  ctx.fillStyle = 'rgba(255,215,0,0.2)';
+  ctx.beginPath();
+  ctx.arc(coin.x, coin.y, s * 0.8, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Монета
+  const stretch = Math.abs(Math.cos(coin.y * 0.05));
+  ctx.fillStyle = '#FFD700';
+  ctx.beginPath();
+  ctx.ellipse(coin.x, coin.y, s/2 * Math.max(0.3, stretch), s/2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.fillStyle = '#FFA500';
+  ctx.beginPath();
+  ctx.ellipse(coin.x, coin.y, s/3 * Math.max(0.2, stretch), s/3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Блик
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.beginPath();
+  ctx.arc(coin.x - 2, coin.y - 2, 2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawDelivery(pack) {
+  const s = CONFIG.DELIVERY_SIZE;
+  
+  // Свечение
+  ctx.fillStyle = 'rgba(40,167,69,0.2)';
+  ctx.beginPath();
+  ctx.arc(pack.x, pack.y, s, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Сумка
+  ctx.fillStyle = '#28a745';
+  ctx.beginPath();
+  ctx.roundRect(pack.x - s/2, pack.y - s/2, s, s, 4);
+  ctx.fill();
+  
+  // Ручка
+  ctx.strokeStyle = '#1e7e34';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(pack.x, pack.y - s/2, s/3, Math.PI, 0);
+  ctx.stroke();
+  
+  // Иконка
+  ctx.font = `${s/1.5}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('📦', pack.x, pack.y);
+}
+
+// ==================== ОБНОВЛЕНИЕ ====================
+function update(dt) {
+  if (!gameActive) return;
+  
+  // Время
+  timeLeft -= dt;
+  if (timeLeft <= 0) {
+    timeLeft = 0;
+    endGame();
+    return;
+  }
+  
+  // Скорость нарастает
+  currentSpeed = Math.min(CONFIG.MAX_SPEED, CONFIG.BASE_SPEED + (CONFIG.GAME_DURATION - timeLeft) * CONFIG.SPEED_INCREMENT);
+  
+  // Дорога
+  roadOffset += currentSpeed * 2;
+  
+  // Движение игрока
+  const diff = player.targetX - player.x;
+  player.x += diff * 0.15;
+  player.x = Math.max(roadLeft + CONFIG.PLAYER_SIZE/2, Math.min(roadRight - CONFIG.PLAYER_SIZE/2, player.x));
+  
+  // Неуязвимость
+  if (player.invincible > 0) player.invincible -= dt;
+  
+  // Базовый заработок
+  score += CONFIG.BASE_EARNINGS * dt * (1 + (currentSpeed - CONFIG.BASE_SPEED) * 0.1);
+  
+  // Частицы от скутера
+  if (Math.random() > 0.5) {
+    particles.emitTrail(player.x, player.y);
+  }
+  
+  // Спавн препятствий
+  obstacleTimer += dt * 1000;
+  const currentObsInterval = Math.max(300, CONFIG.OBSTACLE_INTERVAL - (CONFIG.GAME_DURATION - timeLeft) * 15);
+  if (obstacleTimer > currentObsInterval) {
+    obstacleTimer = 0;
+    spawnObstacle();
+  }
+  
+  // Спавн монет
+  coinTimer += dt * 1000;
+  if (coinTimer > CONFIG.COIN_INTERVAL) {
+    coinTimer = 0;
+    spawnCoin();
+  }
+  
+  // S spawn доставки
+  deliveryTimer += dt * 1000;
+  if (deliveryTimer > CONFIG.DELIVERY_INTERVAL) {
+    deliveryTimer = 0;
+    spawnDelivery();
+  }
+  
+  // Обновление препятствий
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const obs = obstacles[i];
+    obs.y += currentSpeed * 2;
+    
+    // Движение пешеходов
+    if (obs.type === 'pedestrian') {
+      obs.x += Math.sin(obs.y * 0.02) * 0.5;
+    }
+    
+    // Удаление за экраном
+    if (obs.y > H + 50) {
+      dodges++;
+      obstacles.splice(i, 1);
+      continue;
+    }
+    
+    // Столкновение
+    if (player.invincible <= 0 && checkCollision(player, obs)) {
+      handleCollision(obs);
+      obstacles.splice(i, 1);
+    }
+  }
+  
+  // Обновление монет
+  for (let i = coins.length - 1; i >= 0; i--) {
+    coins[i].y += currentSpeed * 2;
+    
+    if (coins[i].y > H + 50) {
+      coins.splice(i, 1);
+      continue;
+    }
+    
+    if (checkCollision(player, coins[i], 0.7)) {
+      coinsCollected++;
+      score += CONFIG.COIN_VALUE;
+      audio.playCoin();
+      particles.emit(coins[i].x, coins[i].y, '#FFD700', 8, 2, 0.5);
+      coins.splice(i, 1);
+    }
+  }
+  
+  // Обновление доставок
+  for (let i = deliveryPacks.length - 1; i >= 0; i--) {
+    deliveryPacks[i].y += currentSpeed * 2;
+    
+    if (deliveryPacks[i].y > H + 50) {
+      deliveryPacks.splice(i, 1);
+      continue;
+    }
+    
+    if (checkCollision(player, deliveryPacks[i], 0.8)) {
+      deliveries++;
+      score += CONFIG.DELIVERY_VALUE;
+      audio.playDelivery();
+      particles.emit(deliveryPacks[i].x, deliveryPacks[i].y, '#28a745', 12, 3, 0.6);
+      deliveryPacks.splice(i, 1);
+    }
+  }
+  
+  // Частицы
+  particles.update(dt);
+  
+  updateHUD();
+}
+
+function spawnObstacle() {
+  const lane = Math.floor(Math.random() * CONFIG.LANE_COUNT);
+  const x = roadLeft + lane * laneWidth + laneWidth / 2;
+  
+  const types = ['car', 'pedestrian', 'puddle', 'cone'];
+  const weights = [0.35, 0.3, 0.2, 0.15];
+  let type = weightedRandom(types, weights);
+  
+  const colors = ['#e74c3c', '#3498db', '#2ecc71', '#9b59b6', '#e67e22', '#1abc9c'];
+  
+  obstacles.push({
+    x,
+    y: -40,
+    type,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    width: CONFIG.OBSTACLE_SIZE,
+    height: CONFIG.OBSTACLE_SIZE
+  });
+}
+
+function spawnCoin() {
+  const lane = Math.floor(Math.random() * CONFIG.LANE_COUNT);
+  coins.push({
+    x: roadLeft + lane * laneWidth + laneWidth / 2,
+    y: -20,
+    width: CONFIG.COIN_SIZE,
+    height: CONFIG.COIN_SIZE
+  });
+}
+
+function spawnDelivery() {
+  const lane = Math.floor(Math.random() * CONFIG.LANE_COUNT);
+  deliveryPacks.push({
+    x: roadLeft + lane * laneWidth + laneWidth / 2,
+    y: -30,
+    width: CONFIG.DELIVERY_SIZE,
+    height: CONFIG.DELIVERY_SIZE
+  });
+}
+
+function weightedRandom(items, weights) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < items.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return items[i];
+  }
+  return items[items.length - 1];
+}
+
+function checkCollision(a, b, scale = 1) {
+  const aw = (a.width || CONFIG.PLAYER_SIZE) * scale * 0.4;
+  const ah = (a.height || CONFIG.PLAYER_SIZE) * scale * 0.4;
+  const bw = (b.width || CONFIG.OBSTACLE_SIZE) * scale * 0.4;
+  const bh = (b.height || CONFIG.OBSTACLE_SIZE) * scale * 0.4;
+  
+  return Math.abs(a.x - b.x) < aw + bw && Math.abs(a.y - b.y) < ah + bh;
+}
+
+function handleCollision(obs) {
+  player.hitCount++;
+  player.invincible = 1.5;
+  
+  const penalty = CONFIG.DAMAGE_PENALTY;
+  score = Math.max(0, score - penalty);
+  
+  audio.playHit();
+  
+  // Визуальные эффекты
+  document.getElementById('damageFlash').classList.add('active');
+  setTimeout(() => document.getElementById('damageFlash').classList.remove('active'), 200);
+  
+  canvas.classList.add('shake');
+  setTimeout(() => canvas.classList.remove('shake'), 500);
+  
+  particles.emit(player.x, player.y, '#FF6B6B', 15, 4, 0.7);
+  particles.emit(player.x, player.y, '#FFCC00', 10, 3, 0.5);
+}
+
+// ==================== ИГРОВОЙ ЦИКЛ ====================
+function gameLoop(timestamp) {
+  if (!gameActive) return;
+  
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+  lastTime = timestamp;
+  
+  update(dt);
+  
+  // Отрисовка
+  ctx.clearRect(0, 0, W, H);
+  drawBackground();
+  
+  // Монеты
+  for (const coin of coins) drawCoin(coin);
+  
+  // Доставки
+  for (const pack of deliveryPacks) drawDelivery(pack);
+  
+  // Препятствия
+  for (const obs of obstacles) drawObstacle(obs);
+  
+  // Игрок
+  drawPlayer();
+  
+  // Частицы
+  particles.draw(ctx);
+  
+  requestAnimationFrame(gameLoop);
+}
+
+// ==================== УПРАВЛЕНИЕ ====================
+function moveLeft() {
+  player.targetX -= laneWidth;
+  player.targetX = Math.max(roadLeft + CONFIG.PLAYER_SIZE/2, player.targetX);
+}
+
+function moveRight() {
+  player.targetX += laneWidth;
+  player.targetX = Math.min(roadRight - CONFIG.PLAYER_SIZE/2, player.targetX);
+}
+
+// Клавиатура
+document.addEventListener('keydown', (e) => {
+  if (!gameActive) return;
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft();
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveRight();
+});
+
+// Тач
+let touchStartX = 0;
+document.getElementById('controlLeft').addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  if (gameActive) moveLeft();
+});
+document.getElementById('controlRight').addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  if (gameActive) moveRight();
+});
+
+// Свайпы по канвасу
+canvas.addEventListener('touchstart', (e) => {
+  touchStartX = e.touches[0].clientX;
+});
+canvas.addEventListener('touchend', (e) => {
+  if (!gameActive) return;
+  const diff = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(diff) > 30) {
+    if (diff > 0) moveRight();
+    else moveLeft();
+  }
+});
+
+// Кнопки
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('retryBtn').addEventListener('click', () => {
+  document.getElementById('endOverlay').classList.add('hidden');
+  startGame();
+});
+
+// Ресайз
+window.addEventListener('resize', resize);
+resize();
+
+// ==================== УТИЛИТЫ ====================
+function shadeColor(color, percent) {
+  const num = parseInt(color.replace('#', ''), 16);
+  const amt = Math.round(2.55 * percent);
+  const R = Math.max(0, Math.min(255, (num >> 16) + amt));
+  const G = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amt));
+  const B = Math.max(0, Math.min(255, (num & 0x0000FF) + amt));
+  return `#${(0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1)}`;
+}
+
+// Polyfill для roundRect
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    if (typeof r === 'number') r = [r, r, r, r];
+    this.moveTo(x + r[0], y);
+    this.lineTo(x + w - r[1], y);
+    this.quadraticCurveTo(x + w, y, x + w, y + r[1]);
+    this.lineTo(x + w, y + h - r[2]);
+    this.quadraticCurveTo(x + w, y + h, x + w - r[2], y + h);
+    this.lineTo(x + r[3], y + h);
+    this.quadraticCurveTo(x, y + h, x, y + h - r[3]);
+    this.lineTo(x, y + r[0]);
+    this.quadraticCurveTo(x, y, x + r[0], y);
+    this.closePath();
+    return this;
+  };
+}
+</script>
+</body>
+</html>
