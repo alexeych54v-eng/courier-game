@@ -26,6 +26,9 @@
     display: block;
     margin: 0 auto;
   }
+  canvas.hidden {
+    display: none;
+  }
   
   /* Оверлей (стартовый и финальный экран) */
   .overlay {
@@ -64,8 +67,8 @@
     line-height: 1.5;
   }
   .overlay .emoji-icon {
-    font-size: 4em;
-    margin-bottom: 15px;
+    font-size: 3em;
+    margin-bottom: 10px;
     animation: bounce 1s ease-in-out infinite;
   }
   @keyframes bounce {
@@ -289,6 +292,37 @@
     gap: 10px;
     flex-wrap: wrap;
     justify-content: center;
+  }
+  
+  /* Адаптация для мобильных - только кнопки на финальном экране */
+  @media (max-height: 700px) {
+    #endOverlay #ctaBtn,
+    #endOverlay #retryBtn,
+    #endOverlay #shareBtn {
+      padding: 10px 20px;
+      font-size: 0.95em;
+      margin: 4px;
+    }
+  }
+  
+  @media (max-height: 600px) {
+    #endOverlay #ctaBtn,
+    #endOverlay #retryBtn,
+    #endOverlay #shareBtn {
+      padding: 8px 16px;
+      font-size: 0.85em;
+      margin: 3px;
+    }
+  }
+  
+  @media (max-height: 500px) {
+    #endOverlay #ctaBtn,
+    #endOverlay #retryBtn,
+    #endOverlay #shareBtn {
+      padding: 6px 12px;
+      font-size: 0.75em;
+      margin: 2px;
+    }
   }
 </style>
 </head>
@@ -662,6 +696,7 @@ function startGame() {
   document.getElementById('hud').classList.remove('hidden');
   document.getElementById('timeBarContainer').classList.remove('hidden');
   document.getElementById('mobileControls').classList.remove('hidden');
+  canvas.classList.remove('hidden');
   
   lastTime = performance.now();
   requestAnimationFrame(gameLoop);
@@ -674,6 +709,7 @@ function endGame() {
   document.getElementById('hud').classList.add('hidden');
   document.getElementById('timeBarContainer').classList.add('hidden');
   document.getElementById('mobileControls').classList.add('hidden');
+  canvas.classList.add('hidden');
   
   // Обновляем статистику
   const finalScore = score.toFixed(2);
